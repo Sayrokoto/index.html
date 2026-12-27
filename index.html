@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Самой очаровательной деве на свете</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070508;
+      color: #f8e8ee;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 50% 42%, rgba(190, 35, 95, 0.16), transparent 48%),
+        radial-gradient(circle at 50% 45%, rgba(255, 110, 160, 0.08), transparent 65%),
+        #070508;
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .top-title {
+      position: fixed;
+      top: max(env(safe-area-inset-top), 34px);
+      left: 16px;
+      right: 16px;
+      text-align: center;
+      font-size: clamp(18px, 4.8vw, 24px);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: #ffeaf1;
+      text-shadow:
+        0 0 12px rgba(255, 95, 150, 0.75),
+        0 0 28px rgba(220, 40, 105, 0.45);
+      pointer-events: none;
+      opacity: 0;
+      animation: fadeInTitle 1.6s ease forwards 0.3s;
+      z-index: 10;
+    }
+
+    @keyframes fadeInTitle {
+      to { opacity: 1; }
+    }
+
+    /* Имитация окна кода снизу */
+    .code-window {
+      position: fixed;
+      left: 50%;
+      bottom: max(env(safe-area-inset-bottom), 18px);
+      transform: translateX(-50%);
+      width: min(92vw, 420px);
+      height: 155px;
+      background: rgba(14, 10, 16, 0.78);
+      border: 1px solid rgba(255, 120, 170, 0.18);
+      border-radius: 14px;
+      box-shadow:
+        0 10px 35px rgba(0, 0, 0, 0.65),
+        0 0 25px rgba(220, 45, 110, 0.12);
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .code-header {
+      height: 28px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: rgba(255, 220, 232, 0.65);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      opacity: 0.85;
+    }
+    .dot.r { background: #ff5f56; }
+    .dot.y { background: #ffbd2e; }
+    .dot.g { background: #27c93f; }
+    .filename { margin-left: 6px; }
+
+    .code-viewport {
+      position: relative;
+      height: calc(100% - 28px);
+      overflow: hidden;
+      padding: 8px 12px;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+    }
+
+    .code-scroll {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #d8c8d4;
+      white-space: pre;
+      animation: scrollCode 18s linear infinite;
+    }
+
+    @keyframes scrollCode {
+      0%   { transform: translateY(0%); }
+      100% { transform: translateY(-50%); }
+    }
+
+    .kw { color: #ff79b0; }
+    .fn { color: #ffd1e3; }
+    .num { color: #ffb86c; }
+    .str { color: #f7a8c4; }
+    .cm { color: #7e6878; }
+
+    .hint {
+      position: fixed;
+      bottom: calc(max(env(safe-area-inset-bottom), 18px) + 162px);
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 11px;
+      color: rgba(255, 220, 232, 0.35);
+      pointer-events: none;
+      z-index: 9;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="top-title">Самой очаровательной деве на свете:</div>
+  <div class="hint">нажми на экран, чтобы повторить</div>
+
+  <div class="code-window">
+    <div class="code-header">
+      <span class="dot r"></span>
+      <span class="dot y"></span>
+      <span class="dot g"></span>
+      <span class="filename">lily.py</span>
+    </div>
+    <div class="code-viewport">
+      <div class="code-scroll" id="codeText"></div>
+    </div>
+  </div>
+
+  <script>
+    // Инициализация Telegram Mini App
+    if (window.Telegram && window.Telegram.WebApp) {
+      const tg = window.Telegram.WebApp;
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor('#070508');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#070508');
+    }
+
+    // Декоративный код в окне снизу (дублируется для бесшовного скролла)
+    const snippet = [
+      `<span class="cm"># lily.py — ascii bloom renderer</span>`,
+      `<span class="kw">import</span> math, time`,
+      ``,
+      `<span class="kw">GLYPHS</span> = <span class="str">".:*+o#%@"</span>`,
+      `<span class="kw">PETALS</span> = <span class="num">6</span>`,
+      ``,
+      `<span class="kw">def</span> <span class="fn">bloom_curve</span>(t):`,
+      `    <span class="kw">return</span> <span class="num">1.0</span> - (<span class="num">1.0</span> - t) ** <span class="num">3</span>`,
+      ``,
+      `<span class="kw">def</span> <span class="fn">render_lily</span>(open_k, drift):`,
+      `    zbuf = {}`,
+      `    <span class="kw">for</span> i <span class="kw">in</span> range(PETALS):`,
+      `        angle = i * (<span class="num">2</span> * math.pi / PETALS)`,
+      `        <span class="kw">for</span> u <span class="kw">in</span> linspace(<span class="num">0</span>, <span class="num">1</span>, <span class="num">42</span>):`,
+      `            width = math.sin(u * math.pi) ** <span class="num">0.78</span>`,
+      `            glow = <span class="num">0.4</span> + <span class="num">0.6</span> * (<span class="num">1</span> - u)`,
+      `            draw_glyph(angle, u, width, glow)`,
+      ``,
+      `<span class="kw">def</span> <span class="fn">dissolve</span>(particles, dt):`,
+      `    <span class="kw">for</span> p <span class="kw">in</span> particles:`,
+      `        p.x += p.vx * dt`,
+      `        p.y += p.vy * dt - <span class="num">12</span> * dt`,
+      `        p.alpha *= <span class="num">0.982</span>`,
+      ``,
+      `<span class="cm"># waiting for tap...</span>`,
+      ``
+    ].join('\n');
+    document.getElementById('codeText').innerHTML = snippet + snippet;
+
+    // Canvas-анимация лилии из символов
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+
+    let W = 0, H = 0, DPR = 1;
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W * DPR;
+      canvas.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const GLYPHS = ['.', ':', '*', '+', 'o', '#', '%', '@'];
+    const PETAL_COUNT = 6;
+    const CYCLE_MS = 14500; // общая длительность цикла
+
+    let startTime = performance.now();
+    let particles = [];
+    let dissolveStarted = false;
+
+    function buildLilyPoints(bloom) {
+      const cx = W * 0.5;
+      const cy = H * 0.43;
+      const baseScale = Math.min(W, H * 0.72) * 0.36;
+      const pts = [];
+
+      // Стебель и пара лёгких листьев
+      const stemLen = baseScale * 1.15 * Math.min(1, bloom * 1.25);
+      for (let i = 0; i < 28; i++) {
+        const t = i / 28;
+        const x = cx + Math.sin(t * 2.2) * 8;
+        const y = cy + baseScale * 0.1 + t * stemLen;
+        pts.push({
+          x, y,
+          char: i % 2 === 0 ? '|' : ':',
+          color: `rgba(110, 175, 130, ${0.42 * (1 - t * 0.5)})`,
+          size: 11,
+          glow: 'rgba(90, 190, 130, 0.35)'
+        });
+      }
+
+      // 6 лепестков лилии (чередование внешнего и внутреннего ярусов)
+      for (let p = 0; p < PETAL_COUNT; p++) {
+        const isInner = p % 2 === 1;
+        const baseAngle = (p * Math.PI * 2) / PETAL_COUNT - Math.PI / 2;
+        const sway = Math.sin(performance.now() * 0.001 + p) * 0.03;
+        const angle = baseAngle + sway;
+
+        const petalLen = baseScale * (isInner ? 0.92 : 1.05) * (0.28 + 0.72 * bloom);
+        const maxWidth = baseScale * (isInner ? 0.23 : 0.27) * (0.35 + 0.65 * bloom);
+
+        const stepsU = 18;
+        const stepsV = 7;
+
+        for (let iu = 1; iu <= stepsU; iu++) {
+          const u = iu / stepsU;
+          // Заострённый к кончику силуэт лилии
+          const env = Math.sin(Math.pow(u, 0.72) * Math.PI);
+          const halfW = maxWidth * env;
+          const dist = u * petalLen;
+          // Лёгкий изгиб кончика наружу
+          const curl = Math.pow(u, 2.6) * (isInner ? 10 : 18) * bloom;
+
+          for (let iv = -stepsV; iv <= stepsV; iv++) {
+            const v = iv / stepsV;
+            const localX = dist;
+            const localY = v * halfW;
+
+            const cos = Math.cos(angle);
+            const sin = Math.sin(angle);
+            const x = cx + localX * cos - (localY + curl * 0.15 * v) * sin;
+            const y = cy + localX * sin + (localY + curl * 0.15 * v) * cos;
+
+            const edge = Math.abs(v);
+            const intensity = Math.max(0.15, (1 - edge * 0.72) * (0.5 + 0.5 * (1 - u * 0.55)));
+            const gIdx = Math.min(GLYPHS.length - 1, Math.floor(intensity * GLYPHS.length));
+
+            // Цветовой градиент: нежно-розовый/белый центр -> малиновый край
+            const r = Math.round(255 - edge * 35);
+            const g = Math.round(225 - u * 115 - edge * 75);
+            const b = Math.round(238 - u * 70 - edge * 40);
+            const a = 0.28 + intensity * 0.72;
+
+            pts.push({
+              x, y,
+              char: GLYPHS[gIdx],
+              color: `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`,
+              size: 9 + (1 - edge) * 3.5,
+              glow: edge < 0.35 ? 'rgba(255, 110, 165, 0.65)' : 'rgba(220, 45, 110, 0.45)'
+            });
+          }
+        }
+      }
+
+      // Тычинки (6 тонких нитей с золотистыми пыльниками)
+      for (let s = 0; s < 6; s++) {
+        const a = (s * Math.PI * 2) / 6 + Math.PI / 6;
+        const len = baseScale * 0.34 * bloom;
+        for (let k = 1; k <= 5; k++) {
+          const t = k / 5;
+          pts.push({
+            x: cx + Math.cos(a) * len * t,
+            y: cy + Math.sin(a) * len * t,
+            char: k === 5 ? '@' : '.',
+            color: k === 5 ? 'rgba(255, 210, 120, 0.95)' : 'rgba(255, 235, 195, 0.55)',
+            size: k === 5 ? 12 : 9,
+            glow: 'rgba(255, 195, 95, 0.8)'
+          });
+        }
+      }
+
+      return pts;
+    }
+
+    function spawnParticles(pts) {
+      particles = pts.map(p => ({
+        x: p.x,
+        y: p.y,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: -Math.random() * 1.6 - 0.25,
+        char: p.char,
+        color: p.color,
+        size: p.size,
+        glow: p.glow,
+        alpha: 1
+      }));
+    }
+
+    function resetAnimation() {
+      startTime = performance.now();
+      particles = [];
+      dissolveStarted = false;
+    }
+
+    window.addEventListener('pointerdown', resetAnimation);
+
+    function frame(now) {
+      const elapsed = now - startTime;
+      ctx.clearRect(0, 0, W, H);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (elapsed < 9500) {
+        // Фаза раскрытия (0 -> 4.2с) и мягкого дыхания (4.2 -> 9.5с)
+        const raw = Math.min(1, elapsed / 4200);
+        const ease = 1 - Math.pow(1 - raw, 3);
+        const breath = elapsed > 4200 ? Math.sin((elapsed - 4200) * 0.0022) * 0.035 : 0;
+        const pts = buildLilyPoints(Math.max(0.05, ease + breath));
+
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          ctx.font = `${p.size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.glow;
+          ctx.shadowBlur = 10;
+          ctx.fillText(p.char, p.x, p.y);
+        }
+        ctx.shadowBlur = 0;
+      } else {
+        // Фаза распада в частицы
+        if (!dissolveStarted) {
+          dissolveStarted = true;
+          spawnParticles(buildLilyPoints(1));
+        }
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx += (Math.random() - 0.5) * 0.04;
+          p.alpha *= 0.978;
+
+          if (p.alpha < 0.03) continue;
+
+          ctx.globalAlpha = p.alpha;
+          ctx.font = `${p.size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.glow;
+          ctx.shadowBlur = 8;
+          ctx.fillText(p.char, p.x, p.y);
+        }
+        ctx.globalAlpha = 1;
+        ctx.shadowBlur = 0;
+      }
+
+      if (elapsed > CYCLE_MS) {
+        resetAnimation();
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
